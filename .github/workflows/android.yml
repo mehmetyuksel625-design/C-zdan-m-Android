@@ -20,7 +20,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Android SDK lisanslari ve paketleri
+      - name: Android SDK kur
+        uses: android-actions/setup-android@v3
+
+      - name: SDK paketlerini kur
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
@@ -31,12 +34,11 @@ jobs:
           gradle-version: '8.9'
 
       - name: APK derle
-        working-directory: CuzdanimAndroid
         run: gradle --no-daemon :app:assembleDebug
 
       - name: APK dosyasini kaydet
         uses: actions/upload-artifact@v4
         with:
           name: Cuzdanim-APK
-          path: CuzdanimAndroid/app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
