@@ -20,27 +20,30 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Android SDK kur
-        uses: android-actions/setup-android@v4
-        with:
-          packages: |
-            platforms;android-35
-            build-tools;35.0.0
-            platform-tools
-
-      - name: Gradle klasorunu bul
+      - name: Android SDK hazirla
         run: |
-          PROJECT_DIR=$(dirname "$(find . -type f -name settings.gradle -not -path '*/.gradle/*' -print -quit)")
-          if [ -z "$PROJECT_DIR" ] || [ "$PROJECT_DIR" = "." ]; then
-            if [ ! -f settings.gradle ]; then
-              echo "settings.gradle bulunamadi!"
-              find . -maxdepth 4 -type f
-              exit 1
-            fi
-            PROJECT_DIR="."
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "SDK Manager bulunamadi"
+            exit 1
           fi
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" "platforms;android-35"
+          "$SDKMANAGER" "build-tools;35.0.0"
+          "$SDKMANAGER" "platform-tools"
+
+      - name: Gradle proje klasorunu bul
+        run: |
+          SETTINGS=$(find . -type f -name settings.gradle -not -path '*/.gradle/*' -print -quit)
+          if [ -z "$SETTINGS" ]; then
+            echo "settings.gradle bulunamadi"
+            find . -maxdepth 4 -type f
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Bulunan proje: $PROJECT_DIR"
+          echo "Proje: $PROJECT_DIR"
 
       - name: Gradle kur
         uses: gradle/actions/setup-gradle@v4
