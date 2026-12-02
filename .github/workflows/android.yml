@@ -1,4 +1,36 @@
 
+name: Cuzdanim APK Olustur
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Kaynak kodu al
+        uses: actions/checkout@v4
+
+      - name: Java 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK araclarini hazirla
+        uses: android-actions/setup-android@v4
+
+      - name: Android SDK paketlerini kur
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-35"
+          sdkmanager "build-tools;35.0.0"
+          sdkmanager "platform-tools"
+
       - name: Gradle proje klasorunu bul
         run: |
           unzip -o "CuzdanimAndroid-Proje(1).zip" -d extracted
@@ -11,3 +43,20 @@
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Proje klasoru: $PROJECT_DIR"
+
+      - name: Gradle kur
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: APK derle
+        run: |
+          cd "$PROJECT_DIR"
+          gradle --no-daemon :app:assembleDebug
+
+      - name: APK dosyasini kaydet
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cuzdanim-APK
+          path: '**/app/build/outputs/apk/debug/*.apk'
+          if-no-files-found: error
