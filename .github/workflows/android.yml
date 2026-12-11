@@ -33,7 +33,7 @@ jobs:
 
       - name: Gradle proje klasorunu bul
         run: |
-          unzip -o "CuzdanimAndroid-Proje(1).zip" -d extracted
+          unzip -o "CuzdanimAndroid-Taksit-Guncel.zip" -d extracted
           SETTINGS=$(find extracted -type f -name settings.gradle -print -quit)
           if [ -z "$SETTINGS" ]; then
             echo "settings.gradle bulunamadi!"
