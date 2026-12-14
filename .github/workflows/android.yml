@@ -7,23 +7,30 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
+      # 1. GitHub kaynak kodunu indir
       - name: Kaynak kodu al
         uses: actions/checkout@v4
 
+      # 2. Java 17 kur
       - name: Java 17 kur
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
+      # 3. Android SDK hazirla
       - name: Android SDK araclarini hazirla
         uses: android-actions/setup-android@v4
 
+      # 4. Android SDK paketlerini yukle
       - name: Android SDK paketlerini kur
         run: |
           yes | sdkmanager --licenses
@@ -31,32 +38,101 @@ jobs:
           sdkmanager "build-tools;35.0.0"
           sdkmanager "platform-tools"
 
+      # 5. ZIP dosyasini kontrol et ve projeyi bul
       - name: Gradle proje klasorunu bul
+        shell: bash
         run: |
-          unzip -o "CuzdanimAndroid-Taksit-Guncel.zip" -d extracted
-          SETTINGS=$(find extracted -type f -name settings.gradle -print -quit)
-          if [ -z "$SETTINGS" ]; then
-            echo "settings.gradle bulunamadi!"
-            find extracted -maxdepth 4 -type f
+          set -e
+
+          ZIP_FILE="CuzdanimAndroid-Taksit-Guncel.zip"
+
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "HATA: $ZIP_FILE bulunamadi!"
+            echo "Depodaki dosyalar:"
+            ls -la
             exit 1
           fi
-          PROJECT_DIR=$(dirname "$SETTINGS")
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Proje klasoru: $PROJECT_DIR"
 
+          mkdir -p extracted
+          unzip -o "$ZIP_FILE" -d extracted
+
+          SETTINGS=$(find extracted \
+            -type f \
+            \( -name settings.gradle -o -name settings.gradle.kts \) \
+            -not -path '*/.gradle/*' \
+            -print -quit)
+
+          if [ -z "$SETTINGS" ]; then
+            echo "HATA: Gradle proje dosyasi bulunamadi!"
+            find extracted -maxdepth 5 -type f
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$SETTINGS")
+
+          if [ ! -f "$PROJECT_DIR/app/build.gradle" ] && \
+             [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
+            echo "HATA: app modulu bulunamadi!"
+            echo "Proje klasoru: $PROJECT_DIR"
+            find "$PROJECT_DIR" -maxdepth 3 -type f
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+          echo "--------------------------------"
+          echo "Gradle projesi bulundu:"
+          echo "$PROJECT_DIR"
+          echo "--------------------------------"
+
+      # 6. Gradle 8.9 kur
       - name: Gradle kur
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
+      # 7. APK derle
       - name: APK derle
+        shell: bash
         run: |
+          set -e
           cd "$PROJECT_DIR"
+
+          echo "Gradle derlemesi basliyor..."
+
           gradle --no-daemon :app:assembleDebug
 
+          echo "APK derlemesi tamamlandi."
+
+      # 8. APK dosyasini kontrol et ve hazirla
+      - name: APK dosyasini kontrol et
+        shell: bash
+        run: |
+          set -e
+
+          APK=$(find "$PROJECT_DIR" \
+            -type f \
+            -path '*/build/outputs/apk/debug/*.apk' \
+            -print -quit)
+
+          if [ -z "$APK" ]; then
+            echo "HATA: APK dosyasi olusturulamadi!"
+            exit 1
+          fi
+
+          mkdir -p artifacts
+          cp "$APK" artifacts/Cuzdanim-debug.apk
+
+          echo "--------------------------------"
+          echo "APK basariyla olusturuldu."
+          ls -lh artifacts/Cuzdanim-debug.apk
+          echo "--------------------------------"
+
+      # 9. APK dosyasini indirilebilir yap
       - name: APK dosyasini kaydet
         uses: actions/upload-artifact@v4
         with:
           name: Cuzdanim-APK
-          path: '**/app/build/outputs/apk/debug/*.apk'
+          path: artifacts/Cuzdanim-debug.apk
           if-no-files-found: error
+          retention-days: 30
