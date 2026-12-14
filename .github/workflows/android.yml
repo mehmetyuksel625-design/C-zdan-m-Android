@@ -44,7 +44,7 @@ jobs:
         run: |
           set -e
 
-          ZIP_FILE="CuzdanimAndroid-Taksit-Guncel.zip"
+          ZIP_FILE="M-Y%20C%C3%BCzdan (1).zip"
 
           if [ ! -f "$ZIP_FILE" ]; then
             echo "HATA: $ZIP_FILE bulunamadi!"
